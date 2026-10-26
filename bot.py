@@ -131,15 +131,28 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         typing_task.cancel()
 
     await reply_long(update, reply)
-
+    
+async def on_error(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Loguea cualquier error y avisa al estudiante en vez de quedar en silencio."""
+    logger.error("Error procesando update", exc_info=context.error)
+    if isinstance(update, Update) and update.effective_chat:
+        try:
+            await context.bot.send_message(
+                update.effective_chat.id,
+                "Hubo un problema de conexión con Telegram. ¿Podés repetir tu último mensaje?",
+            )
+        except Exception:
+            pass
 
 def main() -> None:
     # concurrent_updates: atiende a varios estudiantes a la vez
-    app = Application.builder().token(TELEGRAM_BOT_TOKEN).concurrent_updates(True).build()
+    app = (Application.builder().token(TELEGRAM_BOT_TOKEN).concurrent_updates(True).connect_timeout(30).read_timeout(30).write_timeout(30).pool_timeout(30).build())
+    # app = Application.builder().token(TELEGRAM_BOT_TOKEN).concurrent_updates(True).build()
 
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("reiniciar", reiniciar))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
+    app.add_error_handler(on_error)
 
     logger.info("Bot corriendo. Ctrl+C para detener.")
     app.run_polling()
